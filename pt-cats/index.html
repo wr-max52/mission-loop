@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Peer-Reviewed Necropsy Study Finds Indoor Cat Longevity Advantage Concentrated in First Year of Life</title><script>
+(function () {
+  try {
+    var theme = localStorage.getItem("theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.dataset.theme = theme;
+  } catch (e) { document.documentElement.dataset.theme = "light"; }
+  window.toggleTheme = function () {
+    try {
+      var theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = theme;
+      localStorage.setItem("theme", theme);
+    } catch (e) {}
+  };
+})();
+</script><style>
+:root { --bg:#fbfaf7; --fg:#1d1d1f; --muted:#6b6b70; --rule:#e3e1dc; --accent:#8a2b2b; --quote:#f1efe9; }
+:root[data-theme="dark"] { --bg:#151517; --fg:#ececee; --muted:#9a9aa0; --rule:#2c2c30;
+                           --accent:#e08a8a; --quote:#1f1f23; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { --bg:#151517; --fg:#ececee; --muted:#9a9aa0; --rule:#2c2c30;
+                            --accent:#e08a8a; --quote:#1f1f23; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+body { margin:0; background:var(--bg); color:var(--fg);
+       font: 18px/1.65 Georgia, "Iowan Old Style", "Times New Roman", serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+a { color: var(--accent); }
+header.site { font: 600 0.85rem/1 -apple-system, system-ui, sans-serif; letter-spacing: .08em;
+              text-transform: uppercase; margin-bottom: 2rem; display: flex; align-items: center; gap: 1rem;
+              flex-wrap: wrap; }
+header.site a { color: var(--muted); text-decoration: none; }
+header.site a:hover, header.site a[aria-current] { color: var(--fg); }
+header.site .brand { margin-right: auto; }
+.back { display: inline-block; font: 600 0.85rem/1 -apple-system, system-ui, sans-serif; color: var(--muted);
+        text-decoration: none; margin-bottom: 1.2rem; }
+.back:hover { color: var(--fg); }
+nav.pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem;
+            font: 0.9rem/1.4 -apple-system, system-ui, sans-serif; }
+nav.pager a { text-decoration: none; max-width: 48%; }
+nav.pager .older { margin-left: auto; text-align: right; }
+nav.pager small { display: block; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+nav.tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .5rem; }
+nav.tags a { font: 600 0.8rem/1.3 -apple-system, system-ui, sans-serif; padding: .25rem .7rem; border-radius: 999px;
+             border: 1px solid var(--rule); color: var(--muted); text-decoration: none; }
+nav.tags a:hover { border-color: var(--muted); color: var(--fg); }
+nav.tags a.on { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+nav.tags span { opacity: .65; font-weight: 400; margin-left: .2rem; }
+a.epic { text-decoration: none; }
+a.epic:hover { border-color: var(--muted); color: var(--fg); }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin: 2.2rem 0 .6rem; }
+.dek { font-size: 1.2rem; color: var(--muted); margin: 0 0 .75rem; }
+.meta { font: 0.85rem/1.4 -apple-system, system-ui, sans-serif; color: var(--muted);
+        border-bottom: 1px solid var(--rule); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+sup a { text-decoration: none; font: 600 0.7rem -apple-system, system-ui, sans-serif; }
+ol.sources { padding-left: 1.4rem; font-size: 0.95rem; }
+ul.connected { padding-left: 1.2rem; } ul.connected li { margin-bottom: .5rem; }
+ul.connected .why { color: var(--muted); font-size: .9rem; }
+ol.sources li { margin-bottom: 1rem; }
+ol.sources blockquote { margin: .35rem 0 0; padding: .5rem .75rem; background: var(--quote);
+                        border-left: 3px solid var(--rule); }
+aside.claim { margin: 0 0 1.75rem; padding: .9rem 1.1rem; background: var(--quote);
+              border-left: 4px solid var(--accent); border-radius: 0 6px 6px 0; }
+aside.claim p { margin: .3rem 0 0; font-size: 1.15rem; line-height: 1.5; }
+aside.claim > .stance { color: var(--accent); }
+.stance { font: 600 0.7rem -apple-system, system-ui, sans-serif; text-transform: uppercase;
+          letter-spacing: .06em; color: var(--muted); }
+.note { font: 0.85rem/1.5 -apple-system, system-ui, sans-serif; color: var(--muted);
+        border-top: 1px solid var(--rule); margin-top: 2.5rem; padding-top: 1rem; }
+ul.index { list-style: none; padding: 0; }
+ul.index li { border-bottom: 1px solid var(--rule); padding: 1.1rem 0; }
+ul.index a.title { font-size: 1.25rem; font-weight: 600; text-decoration: none; color: var(--fg); }
+ul.index p { margin: .3rem 0 0; color: var(--muted); }
+.epic { display:inline-block; font: 600 0.72rem/1.3 -apple-system, system-ui, sans-serif; white-space:nowrap;
+        padding: .12rem .5rem; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted);
+        vertical-align: middle; }
+.epic.proposed { border-style: dashed; }
+.theme-toggle { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .55rem;
+               border:1px solid var(--rule); border-radius:999px; background:var(--bg); color:var(--fg);
+               font:600 0.8rem/1 -apple-system, system-ui, sans-serif; cursor:pointer; }
+.theme-toggle:hover { border-color:var(--muted); }
+.theme-toggle svg { width:1rem; height:1rem; fill:none; stroke:currentColor; stroke-width:2;
+                    stroke-linecap:round; stroke-linejoin:round; display:none; }
+html:not([data-theme="dark"]) .theme-toggle .moon { display:block; }
+html[data-theme="dark"] .theme-toggle .sun { display:block; }
+</style></head>
+<body><main><header class="site"><a class="brand" href="../">Mission Loop</a><a href="../">Articles</a><a href="../about/">About</a><button type="button" class="theme-toggle" onclick="toggleTheme()" title="Toggle light / dark" aria-label="Toggle light / dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button></header>
+<a class="back" href="../">&larr; All articles</a><article><h1>Peer-Reviewed Necropsy Study Finds Indoor Cat Longevity Advantage Concentrated in First Year of Life</h1>
+<p class="dek">A 2022 study of 3,108 cats shows that the widely cited gap between indoor and outdoor cat lifespans is driven largely by early mortality rather than a uniform decade-long difference.</p>
+<p class="meta"><a class="epic" href="../?tag=Everyday%20Systems" title="Every article tagged Everyday Systems">Everyday Systems</a> Published November 18, 2026 · 4 sources</p>
+<h2>What the Study Found</h2>
+<p>The largest single-institution necropsy study of cat mortality, published in PLOS One in 2022 by Kent et al., found that indoor cats live longer than outdoor cats on average, but the popular claim that indoor cats live 10 years longer than outdoor cats is overstated <sup><a href="#src-1">[1]</a></sup><sup><a href="#src-2">[2]</a></sup>. Among cats that survived past their first year, indoor, indoor-outdoor, and outdoor cats had statistically indistinguishable median lifespans of approximately 10 years, with the indoor longevity advantage concentrated in the first year of life when outdoor cats face disproportionate mortality from trauma, disease, and predation <sup><a href="#src-1">[1]</a></sup><sup><a href="#src-2">[2]</a></sup>. The finding suggests that the indoor advantage is not a uniform decade-long gap but rather a survival benefit that matters most during the earliest and most vulnerable period of a cat's life <sup><a href="#src-1">[1]</a></sup><sup><a href="#src-2">[2]</a></sup>.</p>
+<h2>The Numbers Behind the Finding</h2>
+<p>The study, which examined 3,108 cases spanning 1989 to 2019, found that outdoor cats had a significantly shorter median lifespan than indoor-only cats when all ages were included, at 7.25 years compared with 9.43 years for indoor-only cats (p=0.0001) <sup><a href="#src-1">[1]</a></sup>. This overall difference confirms that indoor cats do live longer on average <sup><a href="#src-1">[1]</a></sup><sup><a href="#src-2">[2]</a></sup>. When the analysis was restricted to cats that survived to at least one year of age, however, the median age of death was statistically indistinguishable across housing types: 9.98 years for indoor cats, 10.09 years for indoor-outdoor cats, and 9.80 years for outdoor cats (p=0.11) <sup><a href="#src-1">[1]</a></sup><sup><a href="#src-2">[2]</a></sup>. In a multivariate regression model, environmental housing status did not have a statistically significant effect on longevity once other factors such as FeLV status and intact versus spayed or neutered status were controlled, indicating that the raw indoor-outdoor difference is partly confounded by other mortality drivers <sup><a href="#src-1">[1]</a></sup>.</p>
+<h2>Where the Popular Figure Comes From</h2>
+<p>Popular secondary sources cite a 15-to-17-year indoor versus 2-to-5-year outdoor gap, but this figure traces to a 1990 Cat Fancy article and is not supported by the modern peer-reviewed data, which shows a much smaller and age-dependent difference <sup><a href="#src-3">[3]</a></sup><sup><a href="#src-2">[2]</a></sup>. PetMD, for instance, reports that "An indoor cat may live 15-17 years, while the life expectancy for outdoor cats is only 2-5 years, according to researchers at University of California-Davis" <sup><a href="#src-3">[3]</a></sup>. A separate large UK primary-care study by O'Neill et al. (2015, n=4,009) reported an overall median cat longevity of 14.0 years, with trauma the leading cause of death in cats under 5 years, consistent with outdoor exposure driving early mortality rather than a uniform lifespan penalty <sup><a href="#src-4">[4]</a></sup>. The UK data thus corroborates the pattern seen in the American necropsy study: outdoor cats are more likely to die young, but those that survive the early years live roughly as long as their indoor counterparts <sup><a href="#src-4">[4]</a></sup><sup><a href="#src-1">[1]</a></sup>.</p>
+<h2>Counterpoint and Limitations</h2>
+<p>A Skeptics Stack Exchange analysis citing the same Kent et al. 2022 study argues that the widely repeated claim of a 10-year indoor advantage is not well supported <sup><a href="#src-2">[2]</a></sup>. The analysis notes that the study found no significant lifespan difference between indoor-only and indoor-outdoor cats, stating that "Indoor-outdoor cats in the sample studied do not have a significantly different lifespan from indoor cats" <sup><a href="#src-2">[2]</a></sup>. The analysis also points out that the dramatic gap traces to an unsourced 1990 Cat Fancy article rather than to modern data <sup><a href="#src-2">[2]</a></sup>. Additionally, the analysis raises the concern that the necropsy cohort excludes cats that were lost and never found, such as those killed by coyotes or cars, which could bias the outdoor group's reported lifespan upward and complicate any clean indoor-versus-outdoor comparison <sup><a href="#src-2">[2]</a></sup>.</p>
+<h2>Sources</h2><ol class="sources">
+<li id="src-1" value="1"><span class="stance">supports</span><br><a href="https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0278199">Longevity and mortality in cats: A single institution necropsy study of 3108 cases (1989–2019) — Kent et al., PLOS One, 2022</a><blockquote>The median age at death for indoor only cats was 9.43 years (IQR 4.8–13.11 years, range 0.11–21.85 years) while the median age at death for indoor outdoor cats was 9.82 years (IQR 5.3–13.13 years, range 0.06–21.19 years) and the median age for outdoor cats was 7.25 years (IQR 1.78–11.92 years, range 0.12–20.64 years). These were statistically different (p = 0.0001) with outdoor cats having a shorter lifespan than either indoor only cats (p = 0.0001) or cats that lived indoor/outdoor (p&lt;0.0001).</blockquote></li>
+<li id="src-2" value="2"><span class="stance">contradicts</span><br><a href="https://web.archive.org/web/2023/https://skeptics.stackexchange.com/questions/57558/do-pet-cats-kept-indoors-live-10-years-longer-than-indoor-outdoor-pet-cats">Do pet cats kept indoors live 10 years longer than indoor-outdoor pet cats? — Skeptics Stack Exchange</a> <span class="stance">(archived copy, 2023)</span><blockquote>Indoor-outdoor cats in the sample studied do not have a significantly different lifespan from indoor cats.</blockquote></li>
+<li id="src-3" value="3"><span class="stance">supports</span><br><a href="https://www.petmd.com/cat/care/can-indoor-cat-be-part-time-outdoor-cat">Can an Indoor Cat Be a Part-Time Outdoor Cat? — PetMD</a><blockquote>An indoor cat may live 15-17 years, while the life expectancy for outdoor cats is only 2-5 years, according to researchers at University of California-Davis.</blockquote></li>
+<li id="src-4" value="4"><span class="stance">supports</span><br><a href="https://everycat.org/cat-health/demographics-life-and-death-of-cats-in-england/">Demographics - life and death of cats in England — EveryCat Health Foundation (O&#x27;Neill et al. 2015)</a><blockquote>Overall, the median longevity in all of the cats was 14 years.</blockquote></li>
+</ol>
+<p class="note">Every source above was fetched and its quote matched against the page by code. Direct quotes and citations in the article were checked against those sources. A human approved the research and reviewed this article before it was published.</p>
+</article>
+<nav class="pager" data-slug="pt-cats" data-feed="../feed.json" aria-label="More articles"></nav><script>
+(function () {
+  var nav = document.querySelector("nav.pager");
+  if (!nav || !window.fetch) return;
+  fetch(nav.dataset.feed).then(function (r) { return r.json(); }).then(function (feed) {
+    var items = feed.items || [], at = items.findIndex(function (e) { return e.id === nav.dataset.slug; });
+    if (at < 0) return;
+    function link(e, cls, label) {
+      if (!e) return;
+      var a = document.createElement("a"), small = document.createElement("small");
+      a.className = cls; a.href = "../" + encodeURIComponent(e.id) + "/";
+      small.textContent = label; a.appendChild(small); a.appendChild(document.createTextNode(e.title));
+      nav.appendChild(a);
+    }
+    link(items[at - 1], "newer", "← Newer");
+    link(items[at + 1], "older", "Older →");
+  }).catch(function () {});
+})();
+</script>
+</main></body></html>
