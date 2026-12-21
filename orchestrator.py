@@ -994,6 +994,23 @@ def request_publish(m: Mission, keys: list[str], now) -> None:
     store.log_event(m.slug, now, m.state.value, m.state.value,
                     "publishing requested by human: " + ", ".join(channel_name(k) for k in keys))
 
+def move_site_links(old: str, new: str, now, key: str = "github") -> int:
+    """The site moved to a new address (another repo or branch linked, #181): each article's saved link on that
+    channel moves with it, so the Published page links to where the page is now. Returns how many moved."""
+    old, new = old.rstrip("/") + "/", new.rstrip("/") + "/"
+    if old == new or old == "/" or new == "/":
+        return 0
+    moved = 0
+    for m in store.all_missions():
+        post = m.channels.get(key)
+        if not post or not post.where.startswith(old) or (new.startswith(old) and post.where.startswith(new)):
+            continue
+        m.channels[key] = ChannelPost(at=post.at, where=new + post.where[len(old):])
+        store.save_mission(m)
+        store.log_event(m.slug, now, m.state.value, m.state.value, f"{channel_name(key)} link moved to {new}")
+        moved += 1
+    return moved
+
 def requests() -> set[tuple[str, str, str]]:
     """Every publish request waiting, as (slug, key, when): the loop runs a pass as soon as a new one shows up."""
     return {(m.slug, k, str(t)) for m in store.all_missions() for k, t in m.publish_requests.items()}

@@ -2,18 +2,19 @@
 
 ## Critical constraint: missions stay local
 
-The code lives in the private GitHub repo `wr-max52/mission-loop` (`origin`). Push only when asked.
+The code lives in the public GitHub repo `wr-max52/mission-loop` (`origin`); its `gh-pages` branch holds the
+published site and none of the code (#179), served at https://wr-max52.github.io/mission-loop/. Push only when asked.
 Never commit or push `missions.yaml`, `missions/`, `data/`, `site/`, or `.env`; they stay on this
 machine. A local `pre-push` hook blocks commits containing them. Branches started before the repo
 moved to GitHub must be rebased onto `origin/main` before pushing. Publishing writes a static site
 into `site/` on this machine, posts the article text to 1f916.ai only once `data/1f916.json` holds a key, pushes
-`site/` to a separate public GitHub Pages repo only once GitHub is connected and a repo linked (`data/github.json`,
+`site/` to the GitHub Pages branch of a public repo (its own repo, or a `gh-pages` branch beside code, #181) only once GitHub is connected and a repo linked (`data/github.json`,
 from the Settings page), and announces it on Bluesky only once a login is saved (`data/bluesky.json`, from the
 Settings page) or `.env` has `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD`. `data/1f916.json` is the citizen's whole
 identity (no recovery), `data/github.json` holds a GitHub token, `data/bluesky.json` an app password and
 `data/providers.json` the cloud model providers' API keys, `data/search.json` the web search sources' keys,
 `data/mcp_share.json` the token LAN clients send to the shared MCP server (the Settings page shows it to the owner to
-copy) and `data/email.json` the outreach email login (an app password): never commit, print or move any of them. The Pages repo is the one place `site/` is meant to go. The one sanctioned copy of them is `python run.py backup` (#120): a mode-600 zip written outside the repo, never inside it.
+copy) and `data/email.json` the outreach email login (an app password): never commit, print or move any of them. That Pages branch, which the app pushes through GitHub's API, is the one place `site/` is meant to go; never commit `site/` with git. The one sanctioned copy of them is `python run.py backup` (#120): a mode-600 zip written outside the repo, never inside it.
 
 ## How a task becomes a merged PR (coding agents, this repo only)
 
@@ -38,7 +39,7 @@ The written issue is what Will approves; nothing after it waits on him until the
   whenever it changes, notes a missing uvx or Ollama, then runs `run.py ui`, which opens the browser). `README.md` is the newcomer's guide.
 - CLI: `python run.py <command>` — `ui mcp doctor init add inspire theorize run loop stop auto approve reject review requeue push show status ask join-1f916 check-bluesky epics epic rename-epic merge-epic delete-epic
   combines approve-combine reject-combine link unlink library backup restore`
-- Tests: `pytest -q` (expects 987 passed; no Ollama or network needed; `tests/test_sprites.py` runs the sprite checks in `node` and skips without it; any request to 1F916, GitHub, Bluesky (its
+- Tests: `pytest -q` (expects 994 passed; no Ollama or network needed; `tests/test_sprites.py` runs the sprite checks in `node` and skips without it; any request to 1F916, GitHub, Bluesky (its
   public read API too), a custom webhook, a cloud model provider, an embedding model, the Wayback Machine, a web search source (DuckDuckGo
   included) or a mail server (SMTP, IMAP) fails the test, and `BLUESKY_*`, `MISSION_LOOP_GITHUB_*`, `MISSION_LOOP_EMBED_MODEL`,
   `MISSION_LOOP_OUTREACH` and every provider's key variable are cleared so a real `.env` never switches one on.
@@ -544,13 +545,23 @@ QUEUED / RESEARCHING / BRIEF_READY / PARKED -> DEAD_LEAD (refuted, no record or 
     when `data/1f916.json` has a key (`python run.py join-1f916 <handle>`, once). The site allows one post per
     UTC day (`data/1f916_state.json` remembers when it is spent), so a just-published article goes out right after
     publishing if the day's post is free, and the rest wait, newest first.
-  - `github`: `agents/github.py` keeps a separate public GitHub repo identical to `site/`, so GitHub Pages serves
-    the site. Set up once on the Settings page: Connect GitHub (GitHub's device flow: the page shows a code to
+  - `github`: `agents/github.py` keeps one branch of a public GitHub repo identical to `site/`, so GitHub Pages
+    serves the site. Set up once on the Settings page: Connect GitHub (GitHub's device flow: the page shows a code to
     enter at github.com/login/device; scope `public_repo` only; token saved to `data/github.json`, mode 600), then
     create the site's repo (default `<login>.github.io`, which GitHub serves with nothing to switch on) or paste
-    the link of one. Linking turns Pages on where the API allows it, else names the repo settings page to do it in,
-    and refuses private repos, repos it can't push to and repos holding other files (the site replaces everything
-    except `KEEP`: CNAME, README, licence). The channel's `sync` runs before its queue on every channel turn (an
+    the link of one. The site goes on the branch Pages serves (#181, `link_site`): a repo with Pages on is linked
+    to that branch at the address GitHub reports, so the site can live on the `gh-pages` branch of a repo whose
+    default branch holds code (pasting `wr-max52/mission-loop` links `gh-pages`); Pages built by an Action, served
+    from `/docs`, or from another branch than a pasted `/tree/<branch>` link names is refused with the reason. With
+    Pages off, an empty repo gets a first commit and Pages on its default branch; one holding other files raises
+    `NeedsBranch`, and Settings offers "Make the branch and publish" (`ui.GITHUB_OFFER`, `make_branch=True`): an
+    empty `gh-pages` branch with no history (`SITE_BRANCH`, `_start_branch`) and Pages turned on for it, the other
+    branches untouched. A repo is never linked while Pages is off: when GitHub won't turn it on, nothing is saved
+    and the message names the repo's Pages settings. Linking also refuses private repos, repos it can't push to
+    and a site branch holding other files and no site (the site replaces everything on its branch except `KEEP`:
+    CNAME, README, licence). Settings names the repo, the branch and the address. "Use a different repo" remembers
+    where the site was (`last_site`), and linking the next one moves each article's saved GitHub link to the new
+    address (`orchestrator.move_site_links`). The channel's `sync` runs before its queue on every channel turn (an
     optional hook in `agents/channel.py`) and pushes whatever changed as one commit through the Git Data API (only
     changed files are uploaded; no git needed; `data/github_state.json` remembers the last push, so an unchanged
     site costs no request). Each entry's post records its page there. While no site address is typed in, the
@@ -939,7 +950,7 @@ appearance and hides its own switch; the published site keeps its switch for rea
 | Add a custom channel | Settings → Publishing → Add a channel → Custom channel (a webhook or a folder, and a format) |
 | Subscribe | `site/feed.xml` (RSS) or `site/feed.json` (JSON Feed); set the hosted address on the Settings page once it is hosted |
 | Turn on Bluesky posting | add your handle and an app password on the Settings page (or `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` in `.env`, then `python run.py check-bluesky`) |
-| Put the site online (GitHub Pages) | Connect GitHub on the Settings page, then create or paste the site's repo |
+| Put the site online (GitHub Pages) | Connect GitHub on the Settings page, then create or paste the site's repo (a code repo works: the site goes on the branch Pages serves, or a new `gh-pages` branch) |
 | Turn on 1F916 posting | Join on the Settings page, or `python run.py join-1f916 <handle>` once (saves `data/1f916.json`); `status` and the UI show the queue |
 | Ask what is going on, or look something up | Researcher Chat, the bubble at the bottom right of the UI, or `python run.py ask "where is the grid mission at?"` |
 | See every mission and epic on one map | Board in the UI's top bar, or On the board on any mission card |

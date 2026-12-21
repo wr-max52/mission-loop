@@ -31,7 +31,6 @@
  "Abaya": "Abaya",
  "About": "À propos",
  "About statement": "Texte « À propos »",
- "Action needed:": "Action requise :",
  "Add a channel": "Ajouter un canal",
  "Add a mission": "Ajouter une mission",
  "Add a mission instead": "Ajouter une mission à la place",
@@ -1302,5 +1301,9 @@
  "Step stats": "Statistiques des étapes",
  "By step": "Par étape",
  "By model": "Par modèle",
- "Pass rate is passed out of passed and failed. A stop cuts a step short, so stopped runs count as runs but not in the pass rate or the times. Slowest tenth: nine in ten runs took this long or less.": "Le taux de réussite est le nombre de réussites sur les réussites et les échecs. Un arrêt interrompt une étape, donc les exécutions arrêtées comptent comme exécutions mais pas dans le taux ni dans les durées. Dixième le plus lent : neuf exécutions sur dix ont pris ce temps ou moins."
+ "Pass rate is passed out of passed and failed. A stop cuts a step short, so stopped runs count as runs but not in the pass rate or the times. Slowest tenth: nine in ten runs took this long or less.": "Le taux de réussite est le nombre de réussites sur les réussites et les échecs. Un arrêt interrompt une étape, donc les exécutions arrêtées comptent comme exécutions mais pas dans le taux ni dans les durées. Dixième le plus lent : neuf exécutions sur dix ont pris ce temps ou moins.",
+ "branch": "branche",
+ "{repo} holds other files and GitHub Pages is off for it. The site can go on a new {branch} branch; the repo's other branches are not touched.": "{repo} contient d'autres fichiers et GitHub Pages y est désactivé. Le site peut aller sur une nouvelle branche {branch} ; les autres branches du dépôt ne sont pas touchées.",
+ "Make the branch and publish": "Créer la branche et publier",
+ "A repo with GitHub Pages on is linked to the branch Pages serves.": "Un dépôt où GitHub Pages est activé est lié à la branche que Pages sert."
 }

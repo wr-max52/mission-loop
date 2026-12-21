@@ -31,7 +31,6 @@
  "Abaya": "Abaya",
  "About": "Acerca de",
  "About statement": "Texto de «Acerca de»",
- "Action needed:": "Acción necesaria:",
  "Add a channel": "Añadir un canal",
  "Add a mission": "Añadir una misión",
  "Add a mission instead": "Añadir una misión en su lugar",
@@ -1302,5 +1301,9 @@
  "Step stats": "Estadísticas de pasos",
  "By step": "Por paso",
  "By model": "Por modelo",
- "Pass rate is passed out of passed and failed. A stop cuts a step short, so stopped runs count as runs but not in the pass rate or the times. Slowest tenth: nine in ten runs took this long or less.": "La tasa de aprobación es aprobados entre aprobados y fallidos. Detener un paso lo corta, así que las ejecuciones detenidas cuentan como ejecuciones pero no en la tasa ni en los tiempos. Décimo más lento: nueve de cada diez ejecuciones tardaron esto o menos."
+ "Pass rate is passed out of passed and failed. A stop cuts a step short, so stopped runs count as runs but not in the pass rate or the times. Slowest tenth: nine in ten runs took this long or less.": "La tasa de aprobación es aprobados entre aprobados y fallidos. Detener un paso lo corta, así que las ejecuciones detenidas cuentan como ejecuciones pero no en la tasa ni en los tiempos. Décimo más lento: nueve de cada diez ejecuciones tardaron esto o menos.",
+ "branch": "rama",
+ "{repo} holds other files and GitHub Pages is off for it. The site can go on a new {branch} branch; the repo's other branches are not touched.": "{repo} contiene otros archivos y GitHub Pages está desactivado. El sitio puede ir en una nueva rama {branch}; las demás ramas del repositorio no se tocan.",
+ "Make the branch and publish": "Crear la rama y publicar",
+ "A repo with GitHub Pages on is linked to the branch Pages serves.": "Un repositorio con GitHub Pages activado se enlaza a la rama que Pages sirve."
 }
