@@ -22,26 +22,30 @@ class FakeGitHub:
         self.calls, self.approved, self.uploads, self.pages_api = [], False, [], True
 
     def add_repo(self, full, files=None, private=False, push=True):
-        repo = {"private": private, "push": push, "head": "", "pages": False}
+        repo = {"private": private, "push": push, "heads": {}, "pages": None}   # pages: the source it serves
         self.repos[full] = repo
         if files is not None:
             self._commit(repo, {p: self._blob(b) for p, b in files.items()}, "init")
         return repo
 
+    def add_branch(self, full, branch, files):
+        self._commit(self.repos[full], {p: self._blob(b) for p, b in files.items()}, "init", branch)
+
     def _blob(self, data: bytes) -> str:
         self.blobs[sha(data)] = data
         return sha(data)
 
-    def _commit(self, repo, tree: dict, message: str) -> str:
+    def _commit(self, repo, tree: dict, message: str, branch: str = "main") -> str:
         tsha = hashlib.sha1(json.dumps(sorted(tree.items())).encode()).hexdigest()
         self.trees[tsha] = dict(tree)
-        csha = hashlib.sha1(f"{tsha}{repo['head']}{message}".encode()).hexdigest()
-        self.commits[csha] = {"tree": tsha, "parents": [repo["head"]] if repo["head"] else [], "message": message}
-        repo["head"] = csha
+        head = repo["heads"].get(branch, "")
+        csha = hashlib.sha1(f"{tsha}{head}{message}{branch}".encode()).hexdigest()
+        self.commits[csha] = {"tree": tsha, "parents": [head] if head else [], "message": message}
+        repo["heads"][branch] = csha
         return csha
 
-    def files(self, full) -> dict[str, bytes]:
-        head = self.repos[full]["head"]
+    def files(self, full, branch="main") -> dict[str, bytes]:
+        head = self.repos[full]["heads"].get(branch, "")
         return {p: self.blobs[s] for p, s in self.trees[self.commits[head]["tree"]].items()} if head else {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -82,15 +86,19 @@ class FakeGitHub:
                                              "permissions": {"push": repo["push"]}})
         if rest == "pages":
             if method == "GET":
-                return (httpx.Response(200, json={"html_url": f"https://octo.github.io/{parts[3]}/"}) if repo["pages"]
-                        else httpx.Response(404, json={"message": "Not Found"}))
+                return (httpx.Response(200, json={"html_url": f"https://octo.github.io/{parts[3]}/", "source":
+                                                  repo["pages"], "build_type": repo.get("build_type", "legacy")})
+                        if repo["pages"] else httpx.Response(404, json={"message": "Not Found"}))
             if not self.pages_api:
                 return httpx.Response(403, json={"message": "Resource not accessible by integration"})
-            repo["pages"] = True
-            assert body == {"source": {"branch": "main", "path": "/"}}
+            assert body["source"]["path"] == "/" and body["source"]["branch"] in repo["heads"]   # a real branch
+            repo["pages"] = body["source"]
             return httpx.Response(201, json={"html_url": f"https://octo.github.io/{parts[3]}/"})
-        if rest == "git/ref/heads/main":
-            return (httpx.Response(200, json={"object": {"sha": repo["head"]}}) if repo["head"]
+        if rest.startswith("git/ref/heads/"):
+            head = repo["heads"].get(rest.removeprefix("git/ref/heads/"))
+            if head:
+                return httpx.Response(200, json={"object": {"sha": head}})
+            return (httpx.Response(404, json={"message": "Not Found"}) if repo["heads"]
                     else httpx.Response(409, json={"message": "Git Repository is empty."}))
         if rest.startswith("git/commits/") and method == "GET":
             return httpx.Response(200, json={"tree": {"sha": self.commits[parts[-1]]["tree"]}})
@@ -98,7 +106,7 @@ class FakeGitHub:
             return httpx.Response(200, json={"tree": [{"path": p, "sha": s, "type": "blob", "mode": "100644"}
                                                       for p, s in self.trees[parts[-1]].items()]})
         if rest == "contents/.nojekyll" and method == "PUT":
-            self._commit(repo, {".nojekyll": self._blob(b"")}, body["message"])
+            self._commit(repo, {".nojekyll": self._blob(b"")}, body["message"], body["branch"])
             return httpx.Response(201, json={})
         if rest == "git/blobs":
             data = base64.b64decode(body["content"])
@@ -115,10 +123,16 @@ class FakeGitHub:
             csha = hashlib.sha1(json.dumps(body).encode()).hexdigest()
             self.commits[csha] = {"tree": body["tree"], "parents": body["parents"], "message": body["message"]}
             return httpx.Response(201, json={"sha": csha})
-        if rest == "git/refs/heads/main" and method == "PATCH":
-            assert self.commits[body["sha"]]["parents"] == [repo["head"]]   # a fast-forward, never a force push
-            repo["head"] = body["sha"]
+        if rest.startswith("git/refs/heads/") and method == "PATCH":
+            branch = rest.removeprefix("git/refs/heads/")
+            assert self.commits[body["sha"]]["parents"] == [repo["heads"][branch]]   # a fast-forward, never a force push
+            repo["heads"][branch] = body["sha"]
             return httpx.Response(200, json={})
+        if rest == "git/refs" and method == "POST":
+            branch = body["ref"].removeprefix("refs/heads/")
+            assert branch not in repo["heads"] and self.commits[body["sha"]]["parents"] == []   # no history
+            repo["heads"][branch] = body["sha"]
+            return httpx.Response(201, json={})
         return httpx.Response(404, json={"message": f"no fake for {method} {path}"})
 
 @pytest.fixture
@@ -192,7 +206,7 @@ def test_create_site_makes_the_users_own_github_io_and_pushes_the_site(signed_in
     files = signed_in.files("octo/octo.github.io")
     local = {p.relative_to("site").as_posix(): p.read_bytes() for p in Path("site").rglob("*") if p.is_file()}
     assert files == local | {".nojekyll": b"", "README.md": b"# site\n"}       # the auto-made README is kept
-    assert signed_in.commits[signed_in.repos["octo/octo.github.io"]["head"]]["message"] == "Publish a"
+    assert signed_in.commits[signed_in.repos["octo/octo.github.io"]["heads"]["main"]]["message"] == "Publish a"
     signed_in.calls.clear()
     assert github.sync(T0) is False and signed_in.calls == []                  # unchanged: GitHub isn't asked
 
@@ -213,13 +227,88 @@ def test_only_changed_files_are_uploaded_and_removed_pages_go(signed_in):
 def test_a_repo_with_pages_off_gets_pages_turned_on(signed_in):
     signed_in.add_repo("octo/news", {})
     assert github.link_site("https://github.com/octo/news") == "https://octo.github.io/news/"
-    assert signed_in.repos["octo/news"]["pages"] and not github.load_state().get("pages_note")
+    assert signed_in.repos["octo/news"]["pages"] == {"branch": "main", "path": "/"}
 
-def test_when_pages_cant_be_turned_on_the_user_gets_the_link(signed_in):
+def test_a_repo_is_never_linked_while_pages_is_off(signed_in):
     signed_in.pages_api = False
     signed_in.add_repo("octo/news", {})
-    assert github.link_site("octo/news") == "https://octo.github.io/news/"
-    assert "https://github.com/octo/news/settings/pages" in github.load_state()["pages_note"]
+    with pytest.raises(ValueError, match="https://github.com/octo/news/settings/pages"):
+        github.link_site("octo/news")
+    assert not github.enabled()
+
+# ---------- the branch Pages serves (#181) ----------
+
+CODE = {"main.py": b"print()", "README.md": b"# app\n"}
+
+def test_parse_branch_reads_a_pasted_branch_link():
+    assert github.parse_branch("https://github.com/octo/news/tree/gh-pages") == "gh-pages"
+    assert github.parse_branch("github.com/octo/news/tree/site/live") == "site/live"
+    for text in ("octo/news", "https://github.com/octo/news", "https://octo.github.io/news/tree/x"):
+        assert github.parse_branch(text) == "", text
+
+def test_a_code_repo_links_the_branch_pages_serves_and_pushes_only_there(signed_in):
+    signed_in.add_repo("octo/app", CODE)
+    signed_in.add_branch("octo/app", "gh-pages", {"feed.json": b"{}", "old/index.html": b"old", "README.md": b"site"})
+    signed_in.repos["octo/app"]["pages"] = {"branch": "gh-pages", "path": "/"}
+    assert github.link_site("octo/app") == "https://octo.github.io/app/"
+    assert github.branch() == "gh-pages" and "POST /repos/octo/app/pages" not in signed_in.calls
+    published("a", T0)
+    assert store.get_mission("a").channels["github"].where == "https://octo.github.io/app/a/"
+    site = signed_in.files("octo/app", "gh-pages")
+    assert "a/index.html" in site and "old/index.html" not in site and site["README.md"] == b"site"
+    assert signed_in.files("octo/app") == CODE                                 # main is never touched
+
+def test_linking_refuses_pages_it_cant_publish_to(signed_in):
+    signed_in.add_repo("octo/app", CODE)
+    pages = signed_in.repos["octo/app"]
+    pages["pages"] = {"branch": "main", "path": "/docs"}
+    with pytest.raises(ValueError, match="/docs folder"):
+        github.link_site("octo/app")
+    pages["pages"] = {"branch": "main", "path": "/"}
+    with pytest.raises(ValueError, match="other files on main"):               # Pages serves the code itself
+        github.link_site("octo/app")
+    signed_in.add_branch("octo/app", "gh-pages", {"notes.txt": b"x"})
+    pages["pages"] = {"branch": "gh-pages", "path": "/"}
+    with pytest.raises(ValueError, match="other files on gh-pages"):
+        github.link_site("octo/app")
+    with pytest.raises(ValueError, match="from gh-pages, not main"):
+        github.link_site("https://github.com/octo/app/tree/main")
+    pages["build_type"] = "workflow"
+    with pytest.raises(ValueError, match="GitHub Action"):
+        github.link_site("octo/app")
+    assert not github.enabled()
+
+def test_a_code_repo_with_pages_off_gets_a_branch_of_its_own_when_asked(signed_in):
+    signed_in.add_repo("octo/app", CODE)
+    with pytest.raises(github.NeedsBranch, match="gh-pages branch of its own") as e:
+        github.link_site("octo/app")
+    assert e.value.repo == "octo/app" and not github.enabled() and list(signed_in.repos["octo/app"]["heads"]) == ["main"]
+    assert github.link_site("octo/app", make_branch=True) == "https://octo.github.io/app/"
+    repo = signed_in.repos["octo/app"]
+    assert signed_in.commits[repo["heads"]["gh-pages"]]["parents"] == []        # none of main's history or files
+    assert signed_in.files("octo/app", "gh-pages") == {".nojekyll": b""}
+    assert repo["pages"] == {"branch": "gh-pages", "path": "/"} and github.branch() == "gh-pages"
+    published("a", T0)
+    assert "a/index.html" in signed_in.files("octo/app", "gh-pages") and signed_in.files("octo/app") == CODE
+
+def test_when_pages_wont_turn_on_for_the_new_branch_nothing_is_saved(signed_in):
+    signed_in.pages_api = False
+    signed_in.add_repo("octo/app", CODE)
+    with pytest.raises(ValueError, match="settings/pages"):
+        github.link_site("octo/app", make_branch=True)
+    assert not github.enabled() and signed_in.files("octo/app") == CODE
+
+def test_linking_another_repo_moves_each_articles_saved_link(signed_in, client):
+    github.create_site("octo.github.io")
+    published("a", T0)
+    assert store.get_mission("a").channels["github"].where == "https://octo.github.io/a/"
+    signed_in.add_repo("octo/new", {})
+    client.post("/settings/github", data={"do": "unlink"})
+    client.post("/settings/github", data={"do": "link", "repo": "octo/new"})
+    assert store.get_mission("a").channels["github"].where == "https://octo.github.io/new/a/"
+    assert "last_site" not in github.saved()
+    assert orchestrator.move_site_links("https://octo.github.io/", "https://octo.github.io/new/", T0) == 0   # once
+    assert json.loads(Path("site/feed.json").read_text())["items"][0]["url"] == "https://octo.github.io/new/a/"
 
 def test_an_empty_repo_gets_a_first_commit(signed_in):
     published("a", T0)
@@ -312,6 +401,19 @@ def test_settings_links_a_pasted_repo_and_shows_refusals(signed_in, client):
     r = client.post("/settings/github", data={"do": "link", "repo": "https://github.com/octo/news"},
                     follow_redirects=False)
     assert r.headers["location"].endswith("done=github_linked") and github.repo() == "octo/news"
+
+def test_settings_offers_a_code_repo_a_branch_for_the_site(signed_in, client):
+    signed_in.add_repo("octo/app", CODE)
+    html = client.post("/settings/github", data={"do": "link", "repo": "octo/app"}).text
+    assert "Make the branch and publish" in html and not github.enabled()
+    assert "Make the branch and publish" not in client.post("/settings/github", data={"do": "cancel"}).text
+    client.post("/settings/github", data={"do": "link", "repo": "octo/app"})
+    published("a", T0)
+    r = client.post("/settings/github", data={"do": "branch", "repo": "octo/app"}, follow_redirects=False)
+    assert r.headers["location"].endswith("done=github_linked") and github.branch() == "gh-pages"
+    assert "a/index.html" in signed_in.files("octo/app", "gh-pages") and signed_in.files("octo/app") == CODE
+    html = client.get("/settings").text
+    assert "<code>gh-pages</code>" in html and "Make the branch and publish" not in html
 
 def test_settings_asks_for_an_oauth_app_when_the_copy_has_none(client):
     html = client.get("/settings").text

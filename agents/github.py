@@ -7,11 +7,16 @@ Setting it up is two steps on the Settings page, done once:
    data/github.json (mode 600, never committed) and can only reach public repos (scope public_repo).
 2. Pick the site's repo: "Create my site" makes a new public repo (by default <login>.github.io, which GitHub
    serves at https://<login>.github.io/ with nothing else to switch on), or paste the link of a repo you made.
+   The site goes on the branch GitHub Pages serves (#181): a repo with Pages on is linked to that branch, so the
+   site can live on the gh-pages branch of a repo whose default branch holds code. A repo with Pages off that
+   holds other files can get a new gh-pages branch for the site; its default branch is never touched. A repo is
+   never linked while Pages is off for it.
 
 Then every time the loop posts to channels, sync() pushes whatever changed in site/ as one commit (GitHub's Git
 Data API: only changed files are uploaded; nothing needs git installed). The repo holds the site and nothing else:
-files that aren't in site/ are removed, except KEEP (a custom domain's CNAME, a README, a licence). To protect a
-repo that holds something else, linking refuses one that has other files and no site in it yet.
+files on the site's branch that aren't in site/ are removed, except KEEP (a custom domain's CNAME, a README, a
+licence). To protect a branch that holds something else, linking refuses one that has other files and no site in it
+yet.
 
 The sign-in needs this app's GitHub OAuth app (settings.github_client_id): one registered app serves every copy
 of mission-loop; a fork can register its own on the Settings page. The orchestrator decides which feed entry goes
@@ -27,13 +32,13 @@ from agents.channel import NoAllowance, Refused
 
 KEY, NAME = "github", "GitHub Pages"
 SCOPE = "public_repo"                     # public repos only: enough to create the site's repo and push to it
-CRED_FILE = Path("data/github.json")      # {"token", "login", "server", "repo", "branch", "site"}
-STATE_FILE = Path("data/github_state.json")  # {"pushed", "repo", "at", "note", "pages_note"}: last push, why the
-                                          # last try failed, and whether Pages still needs switching on by hand
+CRED_FILE = Path("data/github.json")      # {"token", "login", "server", "repo", "branch", "site", "last_site"}
+STATE_FILE = Path("data/github_state.json")  # {"pushed", "repo", "at", "note"}: last push, why the last try failed
 SITE = Path("site")
 KEEP = {"CNAME", "README.md", "LICENSE", "LICENSE.md", ".gitignore"}  # not ours, but kept in the repo
 NOJEKYLL = ".nojekyll"                    # serve the files as they are (no Jekyll build, nothing hidden)
 DEFAULT_NAME = "{login}.github.io"        # the repo name GitHub serves at the top of the user's own address
+SITE_BRANCH = "gh-pages"                  # the branch made for the site in a repo whose default branch holds code
 TRANSPORT = None                          # tests put an httpx.MockTransport here so nothing leaves the machine
 REPO_NAME = re.compile(r"[A-Za-z0-9._-]{1,100}")
 OWNER = re.compile(r"[A-Za-z0-9-]{1,39}")
@@ -43,6 +48,13 @@ class BadLogin(Exception):
 
 class LoginFailed(Exception):
     """The device sign-in ended without a token: denied, expired, or the OAuth app isn't set up for it."""
+
+class NeedsBranch(ValueError):
+    """The repo holds other files and GitHub Pages is off for it: the site needs a branch of its own there.
+    link_site(repo, make_branch=True) makes one."""
+    def __init__(self, message: str, repo: str):
+        super().__init__(message)
+        self.repo = repo
 
 # ---------- the saved connection ----------
 
@@ -74,6 +86,14 @@ def login_name() -> str:
 def repo() -> str:
     return str(saved().get("repo") or "")
 
+def branch() -> str:
+    return str(saved().get("branch") or "main")
+
+def last_site() -> str:
+    """Where the site was before the repo was unlinked, until another is linked; else where it is now."""
+    data = saved()
+    return str(data.get("last_site") or data.get("site") or "")
+
 def site_address() -> str:
     """Where GitHub Pages serves the linked repo, with a trailing slash; "" until one is linked."""
     data = saved()
@@ -85,7 +105,11 @@ def forget() -> None:
     STATE_FILE.unlink(missing_ok=True)
 
 def unlink_site() -> None:
+    """Forget the repo, but remember where the site was (last_site), so linking another repo can move each
+    article's saved link to the new address."""
     data = saved()
+    if data.get("site"):
+        data["last_site"] = data["site"]
     for k in ("repo", "branch", "site"):
         data.pop(k, None)
     _save(data)
@@ -179,7 +203,7 @@ def poll_login(pending: dict) -> str:
     with _client(settings.github_api(pending["server"]), token) as c:
         me = _check(c.get("/user"), "who am I")
     old = saved()
-    keep = {k: old[k] for k in ("repo", "branch", "site") if k in old} if old.get("login") == me["login"] else {}
+    keep = {k: old[k] for k in ("repo", "branch", "site", "last_site") if k in old} if old.get("login") == me["login"] else {}
     _save({"token": token, "login": me["login"], "server": pending["server"]} | keep)
     return "done"
 
@@ -209,6 +233,21 @@ def parse_repo(text: str) -> str:
         raise ValueError("that doesn't look like a GitHub repo")
     return f"{found[0]}/{found[1]}"
 
+def parse_branch(text: str) -> str:
+    """The branch a pasted link names (https://github.com/owner/name/tree/<branch>), else ""."""
+    text = text.strip()
+    if "://" not in text:
+        text = "https://" + text.lstrip("/")
+    parts = urlparse(text)
+    path = [p for p in parts.path.split("/") if p]
+    if parts.netloc.lower().endswith(".github.io") or len(path) < 4 or path[2] != "tree":
+        return ""
+    return "/".join(path[3:])
+
+def _user_site(full: str) -> bool:
+    owner, name = full.split("/")
+    return name.lower() == f"{owner.lower()}.github.io"
+
 def pages_address(full: str) -> str:
     """Where GitHub Pages serves a repo when it has no custom domain."""
     owner, name = full.split("/")
@@ -230,10 +269,12 @@ def create_site(name: str = "") -> str:
         made = _check(r, "creating the repo")
     return link_site(made["full_name"])
 
-def link_site(text: str) -> str:
-    """Check the pasted repo can hold the site, turn GitHub Pages on for it, and save it. Returns the site
-    address. Raises ValueError with what is wrong (private, no push access, holds something else)."""
-    full = parse_repo(text)
+def link_site(text: str, make_branch: bool = False) -> str:
+    """Check the pasted repo can hold the site, find (or make) the branch GitHub Pages serves, and save it. Returns
+    the site address. Raises ValueError with what is wrong (private, no push access, holds something else, Pages
+    off and it can't be turned on); NeedsBranch when the repo holds other files and Pages is off, which
+    make_branch=True answers by making an empty gh-pages branch for the site."""
+    full, asked = parse_repo(text), parse_branch(text)
     with _api() as c:
         r = c.get(f"/repos/{full}")
         if r.status_code == 404:
@@ -243,30 +284,84 @@ def link_site(text: str) -> str:
             raise ValueError(f"{full} is private; make it public (GitHub Pages and this app's access need that)")
         if not info.get("permissions", {}).get("push"):
             raise ValueError(f"{login_name() or 'this account'} can't push to {full}")
-        full, branch = info["full_name"], info.get("default_branch") or "main"
-        others = [p for p in _remote_files(c, full, branch) if p not in KEEP and p != NOJEKYLL]
-        if others and "feed.json" not in others:
-            raise ValueError(f"{full} already holds other files ({', '.join(sorted(others)[:3])}…); the site "
-                             "replaces everything in its repo, so use a new or empty one")
-        site, note = _turn_on_pages(c, full, branch)
+        full, default = info["full_name"], info.get("default_branch") or "main"
+        r = c.get(f"/repos/{full}/pages")
+        if r.status_code == 200:          # Pages is on: the site goes where Pages serves from
+            branch, site = _served(r.json(), full, default, asked), r.json().get("html_url") or pages_address(full)
+            _refuse_other_files(c, full, branch)
+        else:
+            branch, site = asked or default, pages_address(full)
+            others = _other_files(c, full, branch)
+            if others and (asked or _user_site(full)):
+                raise ValueError(_holds(full, branch, others) + _NEW_REPO)
+            if others and not make_branch:
+                raise NeedsBranch(f"{_holds(full, branch, others)}, and GitHub Pages is off for it. The site can "
+                                  f"go on a {SITE_BRANCH} branch of its own, which leaves {branch} untouched", full)
+            if others:
+                branch = SITE_BRANCH
+                if _head(c, full, branch):
+                    _refuse_other_files(c, full, branch)
+                else:
+                    _start_branch(c, full, branch)
+            elif not _head(c, full, branch):   # an empty repo: Pages needs a branch to serve
+                _check(c.put(f"/repos/{full}/contents/{NOJEKYLL}",
+                             json={"message": "Start the site", "content": "", "branch": branch}), "starting the repo")
+            if not _user_site(full):      # GitHub serves <login>.github.io without being asked
+                site = _turn_on_pages(c, full, branch)
     old = saved()
-    _save(old | {"repo": full, "branch": branch, "site": site})
-    _save_state(pushed="", repo=full, note="", pages_note=note)
+    _save({k: v for k, v in old.items() if k != "last_site"} | {"repo": full, "branch": branch, "site": site})
+    _save_state(pushed="", repo=full, note="")
     return site
 
-def _turn_on_pages(c: httpx.Client, full: str, branch: str) -> tuple[str, str]:
-    """The site's address, and a note when Pages still needs switching on by hand. A <login>.github.io repo is
-    served without asking; for any other, Pages is turned on to publish the default branch as it is."""
-    r = c.get(f"/repos/{full}/pages")
-    if r.status_code == 200:
-        return r.json().get("html_url") or pages_address(full), ""
-    if full.split("/")[1].lower() == f"{full.split('/')[0].lower()}.github.io":
-        return pages_address(full), ""
+_NEW_REPO = "; the site replaces everything on its branch, so use a new or empty one"
+
+def _holds(full: str, branch: str, others: list[str]) -> str:
+    return f"{full} already holds other files on {branch} ({', '.join(sorted(others)[:3])}…)"
+
+def _other_files(c: httpx.Client, full: str, branch: str) -> list[str]:
+    """Files on the branch that aren't the site's, when it holds no site yet; [] when the site can go there."""
+    others = [p for p in _remote_files(c, full, branch) if p not in KEEP and p != NOJEKYLL]
+    return others if others and "feed.json" not in others else []
+
+def _refuse_other_files(c: httpx.Client, full: str, branch: str) -> None:
+    others = _other_files(c, full, branch)
+    if others:
+        raise ValueError(_holds(full, branch, others) + _NEW_REPO)
+
+def _served(pages: dict, full: str, default: str, asked: str) -> str:
+    """The branch GitHub Pages serves the repo from. Raises ValueError when the site can't go there."""
+    where = f"{_web()}/{full}/settings/pages"
+    source = pages.get("source") or {}
+    if pages.get("build_type") == "workflow" or not source.get("branch"):
+        raise ValueError(f"GitHub Pages builds {full} with a GitHub Action; switch it to Deploy from a branch at {where}")
+    if (source.get("path") or "/") != "/":
+        raise ValueError(f"GitHub Pages serves {full} from the {source['path']} folder of {source['branch']}; the "
+                         f"site needs the branch's root. Change it at {where}")
+    if asked and asked != source["branch"]:
+        raise ValueError(f"GitHub Pages serves {full} from {source['branch']}, not {asked}; link that branch, or "
+                         f"change it at {where}")
+    return source["branch"]
+
+def _start_branch(c: httpx.Client, full: str, branch: str) -> None:
+    """A new branch holding only .nojekyll, with no history: none of the repo's other files are on it."""
+    blob = _check(c.post(f"/repos/{full}/git/blobs", json={"content": "", "encoding": "base64"}), "starting the branch")
+    tree = _check(c.post(f"/repos/{full}/git/trees", json={"tree": [
+        {"path": NOJEKYLL, "mode": "100644", "type": "blob", "sha": blob["sha"]}]}), "starting the branch")["sha"]
+    commit = _check(c.post(f"/repos/{full}/git/commits", json={
+        "message": "Start the site", "tree": tree, "parents": []}), "starting the branch")["sha"]
+    _check(c.post(f"/repos/{full}/git/refs", json={"ref": f"refs/heads/{branch}", "sha": commit}),
+           "making the branch")
+
+def _turn_on_pages(c: httpx.Client, full: str, branch: str) -> str:
+    """Turn GitHub Pages on to publish the branch as it is, and return the site's address. Raises ValueError,
+    naming the repo's Pages settings, when GitHub won't: a repo is never linked with Pages off."""
     r = c.post(f"/repos/{full}/pages", json={"source": {"branch": branch, "path": "/"}})
-    if r.status_code in (201, 409):       # 409: already on
-        return (r.json().get("html_url") if r.status_code == 201 else "") or pages_address(full), ""
-    return pages_address(full), (f"turn on GitHub Pages for {full}: Settings > Pages > Deploy from a branch > "
-                                 f"{branch}, / (root), at {_web()}/{full}/settings/pages")
+    if r.status_code == 201:
+        return r.json().get("html_url") or pages_address(full)
+    if r.status_code == 409:              # already on
+        return pages_address(full)
+    raise ValueError(f"GitHub Pages is off for {full} and couldn't be turned on ({_error(r)}). Turn it on at "
+                     f"{_web()}/{full}/settings/pages (Deploy from a branch > {branch}, / (root)), then link it again")
 
 # ---------- keeping the repo identical to site/ ----------
 
@@ -301,7 +396,7 @@ def _fingerprint(files: dict[str, str]) -> str:
 def sync(now: datetime | None = None, site: Path | None = None) -> bool:
     """Push site/ to the repo when it changed since the last push. Returns True when a commit was made."""
     data = saved()
-    full, branch = data.get("repo", ""), data.get("branch", "main")
+    full, branch = data.get("repo", ""), data.get("branch") or "main"
     local = _local_files(site or SITE)
     shas = {p: _blob_sha(b) for p, b in local.items()}
     state = load_state()

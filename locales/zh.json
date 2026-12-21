@@ -31,7 +31,6 @@
  "Abaya": "长袍",
  "About": "关于",
  "About statement": "关于页文字",
- "Action needed:": "需要操作：",
  "Add a channel": "添加渠道",
  "Add a mission": "添加任务",
  "Add a mission instead": "改为添加任务",
@@ -1302,5 +1301,9 @@
  "Step stats": "步骤统计",
  "By step": "按步骤",
  "By model": "按模型",
- "Pass rate is passed out of passed and failed. A stop cuts a step short, so stopped runs count as runs but not in the pass rate or the times. Slowest tenth: nine in ten runs took this long or less.": "通过率 = 通过次数 / (通过 + 失败)。停止会中断步骤，因此已停止的运行计入运行次数，但不计入通过率或用时。最慢十分之一：十次运行中有九次用时不超过此值。"
+ "Pass rate is passed out of passed and failed. A stop cuts a step short, so stopped runs count as runs but not in the pass rate or the times. Slowest tenth: nine in ten runs took this long or less.": "通过率 = 通过次数 / (通过 + 失败)。停止会中断步骤，因此已停止的运行计入运行次数，但不计入通过率或用时。最慢十分之一：十次运行中有九次用时不超过此值。",
+ "branch": "分支",
+ "{repo} holds other files and GitHub Pages is off for it. The site can go on a new {branch} branch; the repo's other branches are not touched.": "{repo} 里有其他文件，且未开启 GitHub Pages。网站可以放在新的 {branch} 分支上；仓库的其他分支不会被改动。",
+ "Make the branch and publish": "创建分支并发布",
+ "A repo with GitHub Pages on is linked to the branch Pages serves.": "已开启 GitHub Pages 的仓库会关联到 Pages 所用的分支。"
 }

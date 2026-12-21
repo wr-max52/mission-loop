@@ -1398,12 +1398,11 @@ def github_status() -> str:
         return _("GitHub Pages off. Set it up in {settings}.").format(settings=SETTINGS_LINK())
     state, repo = github.load_state(), github.repo()
     line = (f'GitHub Pages: {_link(github.site_address())} {_("from")} '
-            f"{_link(settings.github_url() + '/' + repo, repo)} · "
+            f"{_link(settings.github_url() + '/' + repo, repo)} "
+            f'({_("branch")} <code>{escape(github.branch())}</code>) · '
             f'{_("{n} queued").format(n=len(orchestrator.queue(github)))}')
     if state.get("at"):
         line += f' · {_("last push")} {escape(state["at"][:16].replace("T", " "))}'
-    if state.get("pages_note"):
-        line += f'<br><span class="hint">{_("Action needed:")} {escape(state["pages_note"])}</span>'
     if state.get("note"):
         line += f'<br><span class="hint">{_("Last push failed:")} {escape(state["note"])}</span>'
     return line
@@ -1872,6 +1871,7 @@ async def save_worker(request: Request) -> Response:
 
 HANDLE = re.compile(r"[A-Za-z0-9_-]{2,32}")
 GITHUB_LOGIN: dict = {}                     # the GitHub sign-in in progress (start_login's answer); one at a time
+GITHUB_OFFER: dict = {}                     # {"repo"}: a code repo with Pages off, offered a branch for the site (#181)
 
 def github_row() -> str:
     """The GitHub Pages channel on the Settings page: one step at a time, connect, then pick the repo."""
@@ -1884,13 +1884,23 @@ def github_row() -> str:
 <form method="post" action="/settings/github" class="actions inline-buttons">
   <button name="do" value="unlink">{_("Use a different repo")}</button> <button name="do" value="forget">{_("Disconnect GitHub")}</button>
 </form>"""
+    if github.connected() and GITHUB_OFFER:
+        full = GITHUB_OFFER["repo"]
+        offer = _("{repo} holds other files and GitHub Pages is off for it. The site can go on a new {branch} "
+                  "branch; the repo's other branches are not touched.").format(
+            repo=f"<strong>{escape(full)}</strong>", branch=f"<code>{escape(github.SITE_BRANCH)}</code>")
+        return f"""<p>{offer}</p>
+<form method="post" action="/settings/github" class="actions inline-buttons">
+  <input type="hidden" name="repo" value="{escape(full, quote=True)}">
+  <button name="do" value="branch">{_("Make the branch and publish")}</button> <button name="do" value="cancel">{_("Cancel")}</button>
+</form>"""
     if github.connected():
         name = escape(github.suggested_name(), quote=True)
         served = _("{repo} is served at {address}").format(
             repo=f"<code>{escape(github.suggested_name())}</code>",
             address=escape(github.pages_address(github.login_name() + "/" + github.suggested_name())))
         connected = _("Connected as {login}.").format(login=f"<strong>{escape(github.login_name())}</strong>")
-        return f"""<p>{connected} {_("Choose a repo for the site. Its contents will be replaced, so use a new or empty public repo.")}</p>
+        return f"""<p>{connected} {_("Choose a repo for the site. Its contents will be replaced, so use a new or empty public repo.")} {_("A repo with GitHub Pages on is linked to the branch Pages serves.")}</p>
 <form method="post" action="/settings/github" class="actions">
   <input type="hidden" name="do" value="create">
   <label for="gh_name" style="margin-top:0">{_("New repo")} <span class="hint">{served}</span></label>
@@ -2420,6 +2430,8 @@ async def github_action(request: Request) -> Response:
         except Exception as e:             # no OAuth app, device flow off, network
             return settings_view(settings_body(request, _("GitHub did not start the sign-in: {error}").format(error=e)))
         return go("/settings")
+    if do != "branch":
+        GITHUB_OFFER.clear()
     if do == "cancel":
         GITHUB_LOGIN.clear()
         return go("/settings")
@@ -2432,14 +2444,21 @@ async def github_action(request: Request) -> Response:
         github.unlink_site()
         orchestrator.refresh_feed()
         return go("/settings", done="github_unlinked")
-    if do in ("create", "link") and github.connected():
+    if do in ("create", "link", "branch") and github.connected():
+        was = github.last_site()
         try:
             if do == "create":
-                await run_in_threadpool(github.create_site, str(form.get("name") or "")[:100])
+                site = await run_in_threadpool(github.create_site, str(form.get("name") or "")[:100])
             else:
-                await run_in_threadpool(github.link_site, str(form.get("repo") or "")[:300])
+                site = await run_in_threadpool(github.link_site, str(form.get("repo") or "")[:300], do == "branch")
+            GITHUB_OFFER.clear()
+        except github.NeedsBranch as e:    # a code repo with Pages off: offer it a branch for the site
+            GITHUB_OFFER.update(repo=e.repo)
+            return settings_view(settings_body(request, _("The site wasn't linked: {error}").format(error=e)))
         except Exception as e:             # private, no access, holds other files, network
             return settings_view(settings_body(request, _("The site wasn't linked: {error}").format(error=e)))
+        if was:
+            orchestrator.move_site_links(was, site, clock.now())   # the Published page links to the new address
         orchestrator.refresh_feed()        # the feeds use the site's address from now on
         try:
             await run_in_threadpool(github.sync, clock.now())   # files only; the loop records each article's link
